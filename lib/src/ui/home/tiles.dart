@@ -213,8 +213,14 @@ class SavedTile extends StatelessWidget {
         HapticFeedback.mediumImpact();
         _showActions(context);
       },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+        padding: const EdgeInsets.fromLTRB(8, 8, 2, 8),
+        decoration: BoxDecoration(
+          color: nx.card.withValues(alpha: 0.72),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: nx.border),
+        ),
         child: Row(
           children: [
             SizedBox(

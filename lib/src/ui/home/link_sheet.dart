@@ -133,11 +133,23 @@ class _Failure extends StatelessWidget {
       child: Column(
         children: [
           Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(color: NxColors.red.withValues(alpha: 0.14), shape: BoxShape.circle),
-            child: const Icon(Icons.priority_high_rounded, color: NxColors.red, size: 32),
-          ).animate().scale(begin: const Offset(0.5, 0.5), curve: Curves.elasticOut, duration: 700.ms),
+            width: 170,
+            height: 170,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: NxColors.red, width: 2),
+              boxShadow: [BoxShadow(color: NxColors.red.withValues(alpha: 0.4), blurRadius: 30)],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(26),
+              child: Image.asset('assets/images/error.jpg', fit: BoxFit.cover),
+            ),
+          )
+              .animate()
+              .scaleXY(begin: 0.3, end: 1, curve: Curves.elasticOut, duration: 800.ms)
+              .rotate(begin: -0.04, end: 0, duration: 500.ms, curve: Curves.easeOutBack)
+              .then()
+              .shakeX(hz: 7, amount: 6, duration: 420.ms),
           const SizedBox(height: 16),
           Text(
             message,

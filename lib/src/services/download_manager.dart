@@ -42,6 +42,7 @@ class DownloadManager extends ChangeNotifier {
   final Set<String> _removing = {};
   final Set<String> _saving = {};
   final _completed = StreamController<LibraryItem>.broadcast();
+  final _failed = StreamController<DownloadTask>.broadcast();
   final _random = Random();
   Timer? _notifyTimer;
   Timer? _persistTimer;
@@ -53,6 +54,9 @@ class DownloadManager extends ChangeNotifier {
 
   /// Emits every download that finished and was saved.
   Stream<LibraryItem> get completed => _completed.stream;
+
+  /// Emits every download that failed (not ones that were paused or canceled).
+  Stream<DownloadTask> get failed => _failed.stream;
 
   int get activeCount => _tasks.where((t) => t.isActive).length;
 
@@ -214,6 +218,7 @@ class DownloadManager extends ChangeNotifier {
           ..stage = 'Failed'
           ..error = error is EngineException ? error.message : 'Unexpected error: $error'
           ..errorDetail = error is EngineException ? error.detail : '$error\n$stack';
+        _failed.add(task);
       }
     } finally {
       if (task.status == TaskStatus.paused) {
@@ -336,6 +341,7 @@ class DownloadManager extends ChangeNotifier {
     _notifyTimer?.cancel();
     _persistTimer?.cancel();
     _completed.close();
+    _failed.close();
     super.dispose();
   }
 }

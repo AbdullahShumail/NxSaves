@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
+import '../../core/format.dart';
 import '../../core/links.dart';
 import '../../core/models.dart';
 import '../../services/app_services.dart';
@@ -29,6 +31,7 @@ class _HomePageState extends State<HomePage> {
   final _focus = FocusNode();
   StreamSubscription<String>? _shareSub;
   StreamSubscription<LibraryItem>? _doneSub;
+  StreamSubscription<DownloadTask>? _failSub;
   bool _sheetOpen = false;
 
   @override
@@ -43,6 +46,7 @@ class _HomePageState extends State<HomePage> {
     super.didChangeDependencies();
     if (_doneSub != null) return;
     _doneSub = _services.downloads.completed.listen(_onCompleted);
+    _failSub = _services.downloads.failed.listen(_onFailed);
     final android = _services.android;
     if (android != null) {
       _shareSub = android.sharedText.listen(_onShared);
@@ -56,6 +60,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _shareSub?.cancel();
     _doneSub?.cancel();
+    _failSub?.cancel();
     _controller.dispose();
     _input.dispose();
     _focus.dispose();
@@ -73,7 +78,14 @@ class _HomePageState extends State<HomePage> {
   void _onCompleted(LibraryItem item) {
     if (!mounted) return;
     HapticFeedback.lightImpact();
+    showImagePopup(context, asset: 'assets/images/done.jpg', caption: 'Saved!');
     showSnack(context, 'Saved  ·  ${item.title}', actionLabel: 'Open', onAction: () => _services.library.open(item));
+  }
+
+  void _onFailed(DownloadTask task) {
+    if (!mounted) return;
+    HapticFeedback.heavyImpact();
+    showImagePopup(context, asset: 'assets/images/error.jpg', caption: "Couldn't download", glitch: true);
   }
 
   Future<void> _paste() async {
@@ -131,100 +143,218 @@ class _HomePageState extends State<HomePage> {
           if (!didPop) _services.android?.moveToBackground();
         },
         child: Scaffold(
-          body: GestureDetector(
-            onTap: () => _focus.unfocus(),
-            behavior: HitTestBehavior.translucent,
-            child: ListenableBuilder(
-              listenable: Listenable.merge([downloads, library, settings]),
-              builder: (context, _) {
-                final tasks = downloads.tasks;
-                final items = library.items;
-                final needsServer = settings.engine == EngineKind.remote && !settings.serverConfigured;
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 620),
-                    child: CustomScrollView(
-                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                      slivers: [
-                        SliverSafeArea(
-                          bottom: false,
-                          sliver: SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                            sliver: SliverList.list(
-                              children: [
-                                _Header(onSettings: _openSettings, attention: needsServer)
-                                    .animate()
-                                    .fadeIn(duration: 400.ms)
-                                    .slideY(begin: -0.2, curve: Curves.easeOutCubic),
-                                const SizedBox(height: 26),
-                                _LinkBar(
-                                  controller: _input,
-                                  focusNode: _focus,
-                                  onPaste: _paste,
-                                  onSubmit: _submit,
-                                )
-                                    .animate()
-                                    .fadeIn(delay: 90.ms, duration: 450.ms)
-                                    .slideY(begin: 0.25, curve: Curves.easeOutCubic),
-                                AnimatedSize(
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeOutCubic,
-                                  child: needsServer
-                                      ? Padding(
-                                          padding: const EdgeInsets.only(top: 14),
-                                          child: _ServerBanner(onTap: _openSettings),
-                                        )
-                                      : const SizedBox(width: double.infinity),
-                                ),
-                                const SizedBox(height: 30),
-                              ],
+          body: _Backdrop(
+            child: GestureDetector(
+              onTap: () => _focus.unfocus(),
+              behavior: HitTestBehavior.translucent,
+              child: ListenableBuilder(
+                listenable: Listenable.merge([downloads, library, settings]),
+                builder: (context, _) {
+                  final tasks = downloads.tasks;
+                  final items = library.items;
+                  final needsServer = settings.engine == EngineKind.remote && !settings.serverConfigured;
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 620),
+                      child: CustomScrollView(
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        slivers: [
+                          SliverSafeArea(
+                            bottom: false,
+                            sliver: SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                              sliver: SliverList.list(
+                                children: [
+                                  _Header(onSettings: _openSettings, attention: needsServer)
+                                      .animate()
+                                      .fadeIn(duration: 400.ms)
+                                      .slideY(begin: -0.2, curve: Curves.easeOutCubic),
+                                  const SizedBox(height: 28),
+                                  _Greeting(
+                                    saved: items.length,
+                                    bytes: items.fold<int>(0, (sum, i) => sum + i.sizeBytes),
+                                    active: downloads.activeCount,
+                                  ),
+                                  const SizedBox(height: 22),
+                                  _LinkBar(
+                                    controller: _input,
+                                    focusNode: _focus,
+                                    onPaste: _paste,
+                                    onSubmit: _submit,
+                                  )
+                                      .animate()
+                                      .fadeIn(delay: 90.ms, duration: 450.ms)
+                                      .slideY(begin: 0.25, curve: Curves.easeOutCubic),
+                                  AnimatedSize(
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: Curves.easeOutCubic,
+                                    child: needsServer
+                                        ? Padding(
+                                            padding: const EdgeInsets.only(top: 14),
+                                            child: _ServerBanner(onTap: _openSettings),
+                                          )
+                                        : const SizedBox(width: double.infinity),
+                                  ),
+                                  const SizedBox(height: 30),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                        if (tasks.isNotEmpty)
+                          if (tasks.isNotEmpty)
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
+                              sliver: SliverToBoxAdapter(child: SectionLabel('Downloading', count: tasks.length)),
+                            ),
                           SliverPadding(
                             padding: const EdgeInsets.symmetric(horizontal: 20),
-                            sliver: SliverToBoxAdapter(child: SectionLabel('Downloading', count: tasks.length)),
-                          ),
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          sliver: AnimatedSliverItems<DownloadTask>(
-                            items: tasks,
-                            idOf: (t) => t.id,
-                            itemBuilder: (context, task) => Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: TaskTile(task: task, downloads: downloads),
+                            sliver: AnimatedSliverItems<DownloadTask>(
+                              items: tasks,
+                              idOf: (t) => t.id,
+                              itemBuilder: (context, task) => Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: TaskTile(task: task, downloads: downloads),
+                              ),
                             ),
                           ),
-                        ),
-                        if (tasks.isNotEmpty) const SliverToBoxAdapter(child: SizedBox(height: 20)),
-                        if (items.isNotEmpty)
+                          if (tasks.isNotEmpty) const SliverToBoxAdapter(child: SizedBox(height: 20)),
+                          if (items.isNotEmpty)
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
+                              sliver: SliverToBoxAdapter(
+                                child: const SectionLabel('Saved').animate().fadeIn(delay: 160.ms, duration: 400.ms),
+                              ),
+                            ),
                           SliverPadding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            sliver: SliverToBoxAdapter(
-                              child: const SectionLabel('Saved').animate().fadeIn(delay: 160.ms, duration: 400.ms),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            sliver: AnimatedSliverItems<LibraryItem>(
+                              items: items,
+                              idOf: (i) => i.id,
+                              itemBuilder: (context, item) => SavedTile(item: item, library: library),
                             ),
                           ),
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          sliver: AnimatedSliverItems<LibraryItem>(
-                            items: items,
-                            idOf: (i) => i.id,
-                            itemBuilder: (context, item) => SavedTile(item: item, library: library),
-                          ),
-                        ),
-                        if (tasks.isEmpty && items.isEmpty)
-                          const SliverFillRemaining(hasScrollBody: false, child: _EmptyState()),
-                        SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
-                      ],
+                          if (tasks.isEmpty && items.isEmpty)
+                            const SliverFillRemaining(hasScrollBody: false, child: _EmptyState()),
+                          SliverToBoxAdapter(child: SizedBox(height: 24 + MediaQuery.paddingOf(context).bottom)),
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The night-street artwork behind the home screen: drifts slowly and fades into the
+/// background color so the text on top stays readable.
+class _Backdrop extends StatelessWidget {
+  const _Backdrop({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = context.nx.background;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: Image.asset('assets/images/background.jpg', fit: BoxFit.cover, alignment: const Alignment(-0.3, 0))
+              .animate(onPlay: (c) => c.repeat(reverse: true))
+              .scaleXY(begin: 1, end: 1.1, duration: 16.seconds, curve: Curves.easeInOut)
+              .animate()
+              .fadeIn(duration: 900.ms),
+        ),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  bg.withValues(alpha: 0.6),
+                  bg.withValues(alpha: 0.1),
+                  bg.withValues(alpha: 0.35),
+                  bg.withValues(alpha: 0.92),
+                ],
+                stops: const [0, 0.3, 0.72, 1],
+              ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+/// Time-of-day greeting with a few live numbers about the library.
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.saved, required this.bytes, required this.active});
+
+  final int saved;
+  final int bytes;
+  final int active;
+
+  @override
+  Widget build(BuildContext context) {
+    final nx = context.nx;
+    final hour = DateTime.now().hour;
+    final hello = hour < 5
+        ? 'Up late?'
+        : hour < 12
+            ? 'Good morning'
+            : hour < 17
+                ? 'Good afternoon'
+                : 'Good evening';
+    final chips = <(IconData, String)>[
+      if (saved > 0) (Icons.video_library_rounded, '$saved saved'),
+      if (bytes > 0) (Icons.sd_storage_rounded, formatBytes(bytes, decimals: 0)),
+      if (active > 0) (Icons.downloading_rounded, '$active downloading'),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(hello, style: context.text.headlineLarge?.copyWith(fontSize: 34, height: 1.05))
+            .animate()
+            .fadeIn(delay: 120.ms, duration: 500.ms)
+            .slideX(begin: -0.08, curve: Curves.easeOutCubic),
+        const SizedBox(height: 4),
+        Text(
+          'What are we saving today?',
+          style: TextStyle(color: nx.text.withValues(alpha: 0.75), fontSize: 16, fontWeight: FontWeight.w600),
+        ).animate().fadeIn(delay: 260.ms, duration: 500.ms),
+        if (chips.isNotEmpty) const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (i, (icon, label)) in chips.indexed)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  color: nx.card.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: nx.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 15, color: nx.accent),
+                    const SizedBox(width: 6),
+                    Text(label, style: TextStyle(color: nx.text, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              )
+                  .animate()
+                  .fadeIn(delay: (360 + 80 * i).ms, duration: 350.ms)
+                  .scaleXY(begin: 0.7, end: 1, curve: Curves.easeOutBack, duration: 450.ms),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -241,14 +371,23 @@ class _Header extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(color: nx.accent, borderRadius: BorderRadius.circular(11)),
-          child: Icon(Icons.arrow_downward_rounded, color: nx.onAccent, size: 22)
-              .animate(delay: 500.ms)
-              .moveY(begin: -10, end: 0, duration: 550.ms, curve: Curves.bounceOut)
-              .fadeIn(duration: 200.ms),
-        ),
+          width: 42,
+          height: 42,
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: nx.accent,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [BoxShadow(color: nx.accent.withValues(alpha: 0.35), blurRadius: 16)],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.asset('assets/images/logo.jpg', fit: BoxFit.cover),
+          ),
+        )
+            .animate()
+            .scaleXY(begin: 0.4, end: 1, duration: 700.ms, curve: Curves.elasticOut)
+            .animate(onPlay: (c) => c.repeat(reverse: true), delay: 900.ms)
+            .scaleXY(begin: 1, end: 1.06, duration: 1800.ms, curve: Curves.easeInOut),
         const SizedBox(width: 12),
         Text('NxSaves', style: context.text.headlineSmall?.copyWith(fontSize: 26)),
         const Spacer(),
@@ -291,84 +430,88 @@ class _LinkBar extends StatelessWidget {
     final nx = context.nx;
     final empty = controller.text.trim().isEmpty;
     final focused = focusNode.hasFocus;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOut,
-      height: 68,
-      padding: const EdgeInsets.only(left: 18, right: 8),
-      decoration: BoxDecoration(
-        color: nx.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: focused ? nx.accent : nx.border, width: focused ? 1.6 : 1),
-        boxShadow: [
-          if (focused) BoxShadow(color: nx.accent.withValues(alpha: 0.18), blurRadius: 24, spreadRadius: 1),
-        ],
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.link_rounded, color: nx.muted, size: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              key: const ValueKey('linkField'),
-              controller: controller,
-              focusNode: focusNode,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.go,
-              autocorrect: false,
-              enableSuggestions: false,
-              onSubmitted: (_) => onSubmit(),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              decoration: const InputDecoration(
-                hintText: 'Paste a link',
-                filled: false,
-                isCollapsed: true,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-              ),
-            ),
+    // Frosted glass over the background art.
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          height: 68,
+          padding: const EdgeInsets.only(left: 18, right: 8),
+          decoration: BoxDecoration(
+            color: nx.card.withValues(alpha: 0.62),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: focused ? nx.accent : nx.border, width: focused ? 1.6 : 1),
           ),
-          const SizedBox(width: 8),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 260),
-            transitionBuilder: (child, animation) => ScaleTransition(
-              scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
-              child: FadeTransition(opacity: animation, child: child),
-            ),
-            child: empty
-                ? Pressable(
-                    key: const ValueKey('paste'),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onPaste();
-                    },
-                    child: Container(
-                      height: 50,
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      decoration: BoxDecoration(color: nx.accent, borderRadius: BorderRadius.circular(16)),
-                      child: Row(
-                        children: [
-                          Icon(Icons.content_paste_rounded, color: nx.onAccent, size: 19),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Paste',
-                            style: TextStyle(color: nx.onAccent, fontSize: 15.5, fontWeight: FontWeight.w800),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : RoundIconButton(
-                    key: const ValueKey('fetchButton'),
-                    icon: Icons.arrow_forward_rounded,
-                    filled: true,
-                    size: 50,
-                    tooltip: 'Go',
-                    onTap: onSubmit,
+          child: Row(
+            children: [
+              Icon(Icons.link_rounded, color: nx.muted, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('linkField'),
+                  controller: controller,
+                  focusNode: focusNode,
+                  keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.go,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  onSubmitted: (_) => onSubmit(),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  decoration: const InputDecoration(
+                    hintText: 'Paste a link',
+                    filled: false,
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                   ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                transitionBuilder: (child, animation) => ScaleTransition(
+                  scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
+                  child: FadeTransition(opacity: animation, child: child),
+                ),
+                child: empty
+                    ? Pressable(
+                        key: const ValueKey('paste'),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onPaste();
+                        },
+                        child: Container(
+                          height: 50,
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          decoration: BoxDecoration(color: nx.accent, borderRadius: BorderRadius.circular(16)),
+                          child: Row(
+                            children: [
+                              Icon(Icons.content_paste_rounded, color: nx.onAccent, size: 19),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Paste',
+                                style: TextStyle(color: nx.onAccent, fontSize: 15.5, fontWeight: FontWeight.w800),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : RoundIconButton(
+                        key: const ValueKey('fetchButton'),
+                        icon: Icons.arrow_forward_rounded,
+                        filled: true,
+                        size: 50,
+                        tooltip: 'Go',
+                        onTap: onSubmit,
+                      ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

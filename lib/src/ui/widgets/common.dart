@@ -141,7 +141,7 @@ class NxCard extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: nx.card,
+        color: nx.card.withValues(alpha: 0.86),
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: nx.border),
       ),
@@ -432,6 +432,100 @@ class SkeletonBlock extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(color: context.nx.field, borderRadius: BorderRadius.circular(radius)),
+    );
+  }
+}
+
+OverlayEntry? _popup;
+
+/// A picture that pops in over everything for a moment and then leaves (download saved, errors).
+void showImagePopup(BuildContext context, {required String asset, required String caption, bool glitch = false}) {
+  _popup?.remove();
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (context) => _ImagePopup(
+      asset: asset,
+      caption: caption,
+      glitch: glitch,
+      onDone: () {
+        if (_popup == entry) _popup = null;
+        if (entry.mounted) entry.remove();
+      },
+    ),
+  );
+  _popup = entry;
+  Overlay.of(context, rootOverlay: true).insert(entry);
+}
+
+class _ImagePopup extends StatelessWidget {
+  const _ImagePopup({required this.asset, required this.caption, required this.glitch, required this.onDone});
+
+  final String asset;
+  final String caption;
+  final bool glitch;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final nx = context.nx;
+    final accent = glitch ? NxColors.red : nx.accent;
+    Widget card = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 240,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: accent, width: 2),
+            boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 40, spreadRadius: 2)],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(26),
+            child: Image.asset(asset, fit: BoxFit.cover),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(999)),
+          child: Text(
+            caption,
+            style: TextStyle(
+              color: glitch ? Colors.white : nx.onAccent,
+              fontWeight: FontWeight.w800,
+              fontSize: 15,
+              decoration: TextDecoration.none,
+            ),
+          ),
+        ),
+      ],
+    )
+        .animate()
+        .scaleXY(begin: 0.3, end: 1, duration: 650.ms, curve: Curves.elasticOut)
+        .fadeIn(duration: 160.ms)
+        .rotate(begin: glitch ? -0.03 : 0.04, end: 0, duration: 500.ms, curve: Curves.easeOutBack);
+    if (glitch) {
+      card = card.animate(delay: 250.ms).shakeX(hz: 7, amount: 7, duration: 450.ms);
+    }
+    final hold = glitch ? 1700.ms : 1300.ms;
+    return IgnorePointer(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: const ColoredBox(color: Color(0x80000000))
+                .animate()
+                .fadeIn(duration: 200.ms)
+                .then(delay: hold)
+                .fadeOut(duration: 260.ms),
+          ),
+          Center(
+            child: card
+                .animate(delay: 300.ms + hold, onComplete: (_) => onDone())
+                .fadeOut(duration: 260.ms)
+                .scaleXY(end: 0.85, duration: 260.ms),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -31,7 +31,8 @@ class NxSavesApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
-        themeMode: ThemeMode.system,
+        // The home background is a night scene, so the app always uses its dark look.
+        themeMode: ThemeMode.dark,
         home: const HomePage(),
       ),
     );
