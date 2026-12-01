@@ -1,4 +1,4 @@
-# NxSaves
+# NxSaves Riyo
 
 A private video and audio downloader for Android and iPhone, built with Flutter. Paste or share a
 link from YouTube, TikTok, Instagram, Facebook and most other video sites, pick a quality, and the
@@ -45,14 +45,14 @@ Signed APKs are in `dist/` (build them yourself with `scripts\build_android.ps1`
 
 | File | For |
 |---|---|
-| `NxSaves-1.2.0-arm64-v8a.apk` | Almost every phone from the last ~8 years. **Send this one.** |
-| `NxSaves-1.2.0-armeabi-v7a.apk` | Old 32-bit phones |
-| `NxSaves-1.2.0-x86_64.apk` | Emulators, Chromebooks |
-| `NxSaves-1.2.0-universal.apk` | Any device (larger) |
+| `NxSaves-Riyo-1.2.1-arm64-v8a.apk` | Almost every phone from the last ~8 years. **Send this one.** |
+| `NxSaves-Riyo-1.2.1-armeabi-v7a.apk` | Old 32-bit phones |
+| `NxSaves-Riyo-1.2.1-x86_64.apk` | Emulators, Chromebooks |
+| `NxSaves-Riyo-1.2.1-universal.apk` | Any device (larger) |
 
 Send the APK (Google Drive, Telegram, USB…), open it on the phone and allow "Install unknown apps"
 for the app you opened it from. Play Protect may warn about an app from an unknown developer; choose
-*Install anyway*. Android 7.0 or newer is required. Version 1.2.0 installs over earlier versions.
+*Install anyway*. Android 7.0 or newer is required. Version 1.2.1 installs over earlier versions.
 
 On first launch NxSaves unpacks its engine (a few seconds) and updates it. Allow notifications when
 asked so you can see background progress.

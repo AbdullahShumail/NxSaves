@@ -110,7 +110,7 @@ class Library extends ChangeNotifier {
 
     if (android != null) {
       if ((_sdkInt ?? 99) < 29 && !await android!.requestLegacyStoragePermission()) {
-        throw EngineException('NxSaves needs storage permission to save into your gallery.');
+        throw EngineException('NxSaves Riyo needs storage permission to save into your gallery.');
       }
       try {
         final saved = await android!.saveToPublic(path: file.path, kind: kind.name, name: fileName);
@@ -211,7 +211,7 @@ class Library extends ChangeNotifier {
   Future<String?> _addToPhotos(String path) async {
     try {
       if (!await Gal.hasAccess() && !await Gal.requestAccess()) {
-        return 'Allow NxSaves to add to Photos in iOS Settings.';
+        return 'Allow NxSaves Riyo to add to Photos in iOS Settings.';
       }
       await Gal.putVideo(path);
       return null;

@@ -27,7 +27,7 @@ class NxSavesApp extends StatelessWidget {
     return Services(
       services: services,
       child: MaterialApp(
-        title: 'NxSaves',
+        title: 'NxSaves Riyo',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
@@ -54,7 +54,7 @@ class _StartupError extends StatelessWidget {
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
-            child: Text('NxSaves could not start:\n\n$error', textAlign: TextAlign.center),
+            child: Text('NxSaves Riyo could not start:\n\n$error', textAlign: TextAlign.center),
           ),
         ),
       ),

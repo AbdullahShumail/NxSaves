@@ -393,8 +393,18 @@ class _Header extends StatelessWidget {
             .animate(onPlay: (c) => c.repeat(reverse: true), delay: 900.ms)
             .scaleXY(begin: 1, end: 1.06, duration: 1800.ms, curve: Curves.easeInOut),
         const SizedBox(width: 12),
-        Text('NxSaves', style: context.text.headlineSmall?.copyWith(fontSize: 26)),
-        const Spacer(),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              text: 'NxSaves',
+              children: [TextSpan(text: ' Riyo', style: TextStyle(color: nx.accent))],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.headlineSmall?.copyWith(fontSize: 26),
+          ),
+        ),
+        const SizedBox(width: 12),
         Stack(
           clipBehavior: Clip.none,
           children: [

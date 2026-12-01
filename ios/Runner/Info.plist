@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>NxSaves</string>
+	<string>NxSaves Riyo</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>NxSaves</string>
+	<string>NxSaves Riyo</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -31,11 +31,11 @@
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>NxSaves adds the videos you download to your Photos library.</string>
+	<string>NxSaves Riyo adds the videos you download to your Photos library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>NxSaves needs access to Photos to save the videos you download there.</string>
+	<string>NxSaves Riyo needs access to Photos to save the videos you download there.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>NxSaves connects to your NxSaves server when it runs on your home network.</string>
+	<string>NxSaves Riyo connects to your NxSaves server when it runs on your home network.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

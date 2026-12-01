@@ -7,7 +7,7 @@ import '../../services/app_services.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-const kAppVersion = '1.2.0';
+const kAppVersion = '1.2.1';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -44,7 +44,7 @@ class SettingsPage extends StatelessWidget {
                 const SizedBox(height: 28),
                 Center(
                   child: Text(
-                    'NxSaves $kAppVersion',
+                    'NxSaves Riyo $kAppVersion',
                     style: TextStyle(color: context.nx.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                 ),

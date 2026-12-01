@@ -24,7 +24,7 @@
 
     <application
         android:name=".NxApp"
-        android:label="NxSaves"
+        android:label="NxSaves Riyo"
         android:icon="@mipmap/ic_launcher"
         android:requestLegacyExternalStorage="true"
         android:usesCleartextTraffic="true">
