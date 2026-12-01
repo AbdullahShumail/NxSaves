@@ -30,8 +30,12 @@ class HomeController extends ChangeNotifier {
 
   List<QualityOption> get options => kind == MediaKind.video ? videoOptions : audioOptions;
 
+  /// True when Instagram refused the link and signing in to Instagram would fix it.
+  bool get errorNeedsInstagram => error?.contains('Sign in to Instagram') ?? false;
+
   /// True when the last error can be fixed in Settings (server address or token).
-  bool get errorNeedsSettings => error != null && (error!.contains('Settings') || error!.contains('server'));
+  bool get errorNeedsSettings =>
+      error != null && !errorNeedsInstagram && (error!.contains('Settings') || error!.contains('server'));
 
   Future<void> fetch(String input) async {
     final link = extractUrl(input);

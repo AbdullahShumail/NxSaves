@@ -58,6 +58,10 @@ class AndroidPlatform {
 
   Future<void> moveToBackground() => _channel.invokeMethod('moveToBackground');
 
-  /// Lets the user pick a cookies.txt; returns its private copy's path (null if canceled).
-  Future<String?> importCookies() => _channel.invokeMethod<String>('importCookies');
+  /// Opens Instagram's login page. Once signed in, returns the cookies.txt path the downloader
+  /// should use (null if the person canceled).
+  Future<String?> instagramSignIn() => _channel.invokeMethod<String>('instagramSignIn');
+
+  /// Forgets the Instagram session. Returns cookies.txt's path if other sites' cookies remain.
+  Future<String?> instagramSignOut() => _channel.invokeMethod<String>('instagramSignOut');
 }

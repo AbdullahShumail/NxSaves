@@ -57,6 +57,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Instagram's own login page, for when Instagram won't show posts without an account. -->
+        <activity
+            android:name=".InstagramLoginActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Not stopWithTask: downloads continue after the app is swiped away. -->
         <service
             android:name=".DownloadService"

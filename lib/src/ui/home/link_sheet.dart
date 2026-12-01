@@ -12,10 +12,18 @@ import 'home_controller.dart';
 /// Bottom sheet for one link: a shimmer while it is read, then the preview, Video/Audio,
 /// the qualities it really has and the Download button. Pops `true` once queued.
 class LinkSheet extends StatefulWidget {
-  const LinkSheet({super.key, required this.controller, required this.onOpenSettings});
+  const LinkSheet({
+    super.key,
+    required this.controller,
+    required this.onOpenSettings,
+    required this.onInstagramSignIn,
+  });
 
   final HomeController controller;
   final VoidCallback onOpenSettings;
+
+  /// Opens Instagram's login page; true once signed in.
+  final Future<bool> Function() onInstagramSignIn;
 
   @override
   State<LinkSheet> createState() => _LinkSheetState();
@@ -37,6 +45,11 @@ class _LinkSheetState extends State<LinkSheet> {
     widget.onOpenSettings();
   }
 
+  /// Signs in to Instagram, then reads the same link again.
+  Future<void> _signInToInstagram() async {
+    if (await widget.onInstagramSignIn() && mounted) widget.controller.retry();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
@@ -50,6 +63,7 @@ class _LinkSheetState extends State<LinkSheet> {
               message: c.error ?? 'Something went wrong.',
               onRetry: c.url == null ? null : c.retry,
               onSettings: c.errorNeedsSettings ? _openSettings : null,
+              onInstagram: c.errorNeedsInstagram ? _signInToInstagram : null,
             ),
           FetchState.loaded => _Loaded(
               key: ValueKey('loaded-${c.info!.url}'),
@@ -120,11 +134,12 @@ class _Loading extends StatelessWidget {
 }
 
 class _Failure extends StatelessWidget {
-  const _Failure({super.key, required this.message, this.onRetry, this.onSettings});
+  const _Failure({super.key, required this.message, this.onRetry, this.onSettings, this.onInstagram});
 
   final String message;
   final VoidCallback? onRetry;
   final VoidCallback? onSettings;
+  final VoidCallback? onInstagram;
 
   @override
   Widget build(BuildContext context) {
@@ -157,13 +172,21 @@ class _Failure extends StatelessWidget {
             style: context.text.titleMedium?.copyWith(height: 1.35),
           ).animate().shakeX(hz: 4, amount: 3, duration: 400.ms),
           const SizedBox(height: 24),
-          if (onRetry != null)
-            AccentButton(label: 'Try again', icon: Icons.refresh_rounded, onPressed: onRetry)
-          else if (onSettings != null)
-            AccentButton(label: 'Open settings', icon: Icons.tune_rounded, onPressed: onSettings),
-          if (onRetry != null && onSettings != null) ...[
-            const SizedBox(height: 6),
-            TextButton(onPressed: onSettings, child: const Text('Open settings')),
+          if (onInstagram != null) ...[
+            AccentButton(label: 'Sign in to Instagram', icon: Icons.login_rounded, onPressed: onInstagram),
+            if (onRetry != null) ...[
+              const SizedBox(height: 6),
+              TextButton(onPressed: onRetry, child: const Text('Try again')),
+            ],
+          ] else ...[
+            if (onRetry != null)
+              AccentButton(label: 'Try again', icon: Icons.refresh_rounded, onPressed: onRetry)
+            else if (onSettings != null)
+              AccentButton(label: 'Open settings', icon: Icons.tune_rounded, onPressed: onSettings),
+            if (onRetry != null && onSettings != null) ...[
+              const SizedBox(height: 6),
+              TextButton(onPressed: onSettings, child: const Text('Open settings')),
+            ],
           ],
         ],
       ),

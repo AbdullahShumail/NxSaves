@@ -209,7 +209,11 @@ void main() {
       expect(friendlyError('ERROR: Unsupported URL: https://example.com'), contains("isn't supported"));
       expect(friendlyError('ERROR: [youtube] x: Private video. Sign in if you\'ve been granted access'), 'This video is private.');
       expect(friendlyError('ERROR: [Instagram] x: Requested content is not available, rate-limit reached or login required'),
-          contains('logged-in'));
+          contains('Instagram won’t show this without an account'));
+      expect(friendlyError('ERROR: [Instagram] x: Instagram sent an empty media response. Check if this post is accessible '
+              'in your browser without being logged-in. If it is not, then use --cookies-from-browser or --cookies'),
+          contains('without an account'));
+      expect(friendlyError('ERROR: [tiktok] x: This post requires authentication. Use --cookies'), contains('logged-in'));
       expect(friendlyError("ERROR: [youtube] x: Sign in to confirm you’re not a bot."), contains('not a bot'));
       expect(friendlyError('ERROR: Unable to download webpage: <urlopen error [Errno 7] No address associated with hostname>'),
           contains('Network'));

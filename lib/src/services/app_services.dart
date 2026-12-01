@@ -61,6 +61,24 @@ class AppServices {
   final LocalEngine? local;
   final AndroidPlatform? android;
 
+  /// Android: Instagram's login page. Afterwards downloads use that session, so Instagram stops
+  /// asking for an account. Returns true once signed in.
+  Future<bool> signInToInstagram() async {
+    final path = await android?.instagramSignIn();
+    if (path == null) return false;
+    settings
+      ..cookiesPath = path
+      ..instagramSignedIn = true;
+    return true;
+  }
+
+  Future<void> signOutOfInstagram() async {
+    final remaining = await android?.instagramSignOut();
+    settings
+      ..cookiesPath = remaining
+      ..instagramSignedIn = false;
+  }
+
   Future<void> _startLocalEngine(LocalEngine engine, Settings settings) async {
     await engine.start();
     // Sites change often and the downloader ships fixes every few weeks; check once a day.

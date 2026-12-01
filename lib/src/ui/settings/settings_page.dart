@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
@@ -9,7 +7,7 @@ import '../../services/app_services.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-const kAppVersion = '1.1.0';
+const kAppVersion = '1.2.0';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -42,7 +40,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 26),
                 if (remote) _ServerCard(services: services),
-                if (services.android != null && !remote) _CookiesCard(services: services),
+                if (services.android != null && !remote) _InstagramCard(services: services),
                 const SizedBox(height: 28),
                 Center(
                   child: Text(
@@ -191,74 +189,77 @@ class _ServerCardState extends State<_ServerCard> {
   }
 }
 
-class _CookiesCard extends StatefulWidget {
-  const _CookiesCard({required this.services});
+class _InstagramCard extends StatefulWidget {
+  const _InstagramCard({required this.services});
 
   final AppServices services;
 
   @override
-  State<_CookiesCard> createState() => _CookiesCardState();
+  State<_InstagramCard> createState() => _InstagramCardState();
 }
 
-class _CookiesCardState extends State<_CookiesCard> {
-  String? _message;
+class _InstagramCardState extends State<_InstagramCard> {
+  bool _busy = false;
 
-  Future<void> _import() async {
-    try {
-      final path = await widget.services.android!.importCookies();
-      if (path != null) {
-        widget.services.settings.cookiesPath = path;
-        _message = null;
-      }
-    } catch (e) {
-      _message = e is Exception ? "That file didn't work. Use a cookies.txt file." : '$e';
-    }
-    if (mounted) setState(() {});
+  Future<void> _signIn() async {
+    setState(() => _busy = true);
+    final ok = await widget.services.signInToInstagram();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) showSnack(context, 'Signed in to Instagram');
   }
 
-  void _remove() {
-    final path = widget.services.settings.cookiesPath;
-    if (path != null) {
-      try {
-        File(path).deleteSync();
-      } catch (_) {}
-    }
-    widget.services.settings.cookiesPath = null;
-    setState(() => _message = null);
+  Future<void> _signOut() async {
+    await widget.services.signOutOfInstagram();
+    if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     final nx = context.nx;
-    final settings = widget.services.settings;
-    final has = settings.cookiesPath != null;
+    final signedIn = widget.services.settings.instagramSignedIn;
     return NxCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 10, 16),
+      padding: const EdgeInsets.all(18),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Sign-in cookies', style: context.text.titleMedium),
-                    const SizedBox(height: 3),
-                    Text(
-                      has ? 'In use' : 'For posts that need an account',
-                      style: TextStyle(color: has ? NxColors.green : nx.muted, fontWeight: FontWeight.w600, fontSize: 13),
-                    ),
-                  ],
+              Expanded(child: Text('Instagram', style: context.text.titleMedium)),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                child: Text(
+                  signedIn ? 'Signed in' : 'Not signed in',
+                  key: ValueKey(signedIn),
+                  style: TextStyle(
+                    color: signedIn ? NxColors.green : nx.muted,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                 ),
               ),
-              TextButton(onPressed: has ? _remove : _import, child: Text(has ? 'Remove' : 'Add')),
             ],
           ),
-          if (_message != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8, right: 8),
-              child: Text(_message!, style: const TextStyle(color: NxColors.red, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Text(
+            signedIn
+                ? 'Instagram downloads use your account, so Instagram doesn’t block them.'
+                : 'If Instagram says a post needs an account, sign in once. Your password goes only to Instagram.',
+            style: TextStyle(color: nx.muted, fontSize: 13, height: 1.35, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 14),
+          if (signedIn)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(onPressed: _signOut, child: const Text('Sign out')),
+            )
+          else
+            AccentButton(
+              label: 'Sign in to Instagram',
+              icon: Icons.login_rounded,
+              height: 54,
+              loading: _busy,
+              onPressed: _signIn,
             ),
         ],
       ),

@@ -56,9 +56,12 @@ class Settings extends ChangeNotifier {
       ? _remove('lastUpdateCheck')
       : _set('lastUpdateCheck', value.millisecondsSinceEpoch);
 
-  /// Android: cookies.txt imported into app storage, for posts that need a signed-in account.
+  /// Android: cookies.txt in app storage, written by the Instagram sign-in, passed to the downloader.
   String? get cookiesPath => _prefs.getString('cookiesPath');
   set cookiesPath(String? value) => value == null ? _remove('cookiesPath') : _set('cookiesPath', value);
+
+  bool get instagramSignedIn => _prefs.getBool('instagramSignedIn') ?? false;
+  set instagramSignedIn(bool value) => _set('instagramSignedIn', value);
 
   bool get askedNotifications => _prefs.getBool('askedNotifications') ?? false;
   set askedNotifications(bool value) => _set('askedNotifications', value);

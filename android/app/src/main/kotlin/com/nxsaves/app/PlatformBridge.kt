@@ -21,7 +21,7 @@ import java.util.concurrent.Executors
 /**
  * Android-only platform features (channel "nxsaves/platform"): saving into the shared
  * Movies/Music collections, opening/sharing/deleting saved media, runtime permissions, the
- * foreground download service, and links shared into the app from other apps.
+ * foreground download service, links shared into the app from other apps, and Instagram sign-in.
  */
 class PlatformBridge(private val context: Context, messenger: BinaryMessenger) :
     MethodChannel.MethodCallHandler {
@@ -35,10 +35,10 @@ class PlatformBridge(private val context: Context, messenger: BinaryMessenger) :
 
     private var pendingShare: String? = null
     private var dartReady = false
-    private var pendingCookies: MethodChannel.Result? = null
+    private var pendingInstagram: MethodChannel.Result? = null
 
     companion object {
-        private const val COOKIES_REQUEST = 4099
+        private const val INSTAGRAM_REQUEST = 4099
     }
 
     init {
@@ -112,49 +112,26 @@ class PlatformBridge(private val context: Context, messenger: BinaryMessenger) :
                 val moved = activityRef?.get()?.moveTaskToBack(true) ?: false
                 result.success(moved)
             }
-            "importCookies" -> {
+            "instagramSignIn" -> {
                 val activity = activityRef?.get()
-                if (activity == null || pendingCookies != null) {
+                if (activity == null || pendingInstagram != null) {
                     result.success(null)
                     return
                 }
-                pendingCookies = result
-                val pick = Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("*/*")
-                try {
-                    activity.startActivityForResult(pick, COOKIES_REQUEST)
-                } catch (e: ActivityNotFoundException) {
-                    pendingCookies = null
-                    result.error("NO_PICKER", "No file picker available", null)
-                }
+                pendingInstagram = result
+                activity.startActivityForResult(Intent(activity, InstagramLoginActivity::class.java), INSTAGRAM_REQUEST)
             }
+            "instagramSignOut" -> result.success(InstagramLoginActivity.signOut(context))
             else -> result.notImplemented()
         }
     }
 
-    /** Copies the picked cookies.txt into private storage; yt-dlp reads (and updates) that copy. */
+    /** Result of [InstagramLoginActivity]: the cookies.txt path once signed in, or null. */
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode != COOKIES_REQUEST) return
-        val result = pendingCookies ?: return
-        pendingCookies = null
-        val uri = data?.data
-        if (resultCode != Activity.RESULT_OK || uri == null) {
-            result.success(null)
-            return
-        }
-        ioTask(result) {
-            val dest = File(context.filesDir, "cookies.txt")
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                dest.outputStream().use { input.copyTo(it) }
-            } ?: throw IllegalStateException("Could not read the selected file")
-            val head = dest.bufferedReader().use { it.readText().take(4096) }
-            if (!head.contains("\t") && !head.contains("Netscape")) {
-                dest.delete()
-                throw IllegalArgumentException("That file is not a Netscape-format cookies.txt")
-            }
-            dest.absolutePath
-        }
+        if (requestCode != INSTAGRAM_REQUEST) return
+        val result = pendingInstagram ?: return
+        pendingInstagram = null
+        result.success(if (resultCode == Activity.RESULT_OK) data?.getStringExtra(InstagramLoginActivity.EXTRA_PATH) else null)
     }
 
     fun onPermissionResult(requestCode: Int, grantResults: IntArray) {

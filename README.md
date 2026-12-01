@@ -35,10 +35,9 @@ don't let an app download new code to update itself. A small server you control 
 3. Progress shows under **Downloading**; finished files move to **Saved**. Tap a file to open it;
    the dots (or a long press) share it, copy its link or delete it.
 
-**Settings** (top right): on iPhone, your server's address and token; on Android, optional sign-in
-cookies for posts that need an account (a Netscape `cookies.txt` exported from a desktop browser,
-for example with the "Get cookies.txt LOCALLY" extension). Cookies act as your logged-in account, so
-keep the file private.
+**Settings** (top right): on Android, **Sign in to Instagram** if Instagram says a post needs an
+account. You log in on Instagram's own page inside the app (the password goes only to Instagram),
+and Instagram downloads then use that session. The same button appears on that error.
 
 ## Android: install the APK
 
@@ -46,14 +45,14 @@ Signed APKs are in `dist/` (build them yourself with `scripts\build_android.ps1`
 
 | File | For |
 |---|---|
-| `NxSaves-1.1.0-arm64-v8a.apk` | Almost every phone from the last ~8 years. **Send this one.** |
-| `NxSaves-1.1.0-armeabi-v7a.apk` | Old 32-bit phones |
-| `NxSaves-1.1.0-x86_64.apk` | Emulators, Chromebooks |
-| `NxSaves-1.1.0-universal.apk` | Any device (larger) |
+| `NxSaves-1.2.0-arm64-v8a.apk` | Almost every phone from the last ~8 years. **Send this one.** |
+| `NxSaves-1.2.0-armeabi-v7a.apk` | Old 32-bit phones |
+| `NxSaves-1.2.0-x86_64.apk` | Emulators, Chromebooks |
+| `NxSaves-1.2.0-universal.apk` | Any device (larger) |
 
 Send the APK (Google Drive, Telegram, USB…), open it on the phone and allow "Install unknown apps"
 for the app you opened it from. Play Protect may warn about an app from an unknown developer; choose
-*Install anyway*. Android 7.0 or newer is required. Version 1.1.0 installs over 1.0.0.
+*Install anyway*. Android 7.0 or newer is required. Version 1.2.0 installs over earlier versions.
 
 On first launch NxSaves unpacks its engine (a few seconds) and updates it. Allow notifications when
 asked so you can see background progress.
@@ -175,8 +174,8 @@ Windows: Gradle fails with `Unable to establish loopback connection` when the te
 
 | Problem | Fix |
 |---|---|
-| "YouTube wants to confirm you're not a bot" | Wait a while and retry, or add sign-in cookies. Avoid data-center servers. |
-| "This post needs a logged-in account" (Instagram, Facebook) | Add sign-in cookies (Android: Settings; server: `NXSAVES_COOKIES`). |
+| "YouTube wants to confirm you're not a bot" | Wait a while and retry. Avoid data-center servers. |
+| "Instagram won't show this without an account" | Settings → **Sign in to Instagram** (Android). Server: `NXSAVES_COOKIES`. |
 | A site suddenly stopped working | The engine updates itself daily on Android and on every server restart. |
 | "Can't reach your NxSaves server" | Check the address (with `http://` and the port), that the server is running, the firewall, and Tailscale. |
 | TikTok fails on the server | `pip install -U -r server/requirements.txt` (it needs `curl_cffi`). |

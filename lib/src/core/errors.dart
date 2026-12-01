@@ -28,17 +28,18 @@ String friendlyError(String? raw) {
   if (raw == null || raw.trim().isEmpty) return 'Something went wrong.';
   final text = raw.toLowerCase();
   bool has(String s) => text.contains(s);
-  // Cookies can only be added on Android; on iPhone they live on the server.
-  final cookiesHint = Platform.isIOS ? '' : ' Add sign-in cookies in Settings.';
+  // Instagram often refuses logged-out requests; on Android you can sign in to it in Settings.
+  final instagram = has('[instagram') || has('instagram sent') || has('instagram api');
+  final instagramHint = Platform.isAndroid ? ' Sign in to Instagram in Settings.' : '';
 
   if (has('unsupported url')) {
     return "This link isn't supported. Use a link to a single video or post.";
   }
   if (has('not a bot') || has('confirm you’re not a bot') || has("confirm you're not a bot")) {
-    return 'YouTube wants to confirm you’re not a bot. Try again in a few minutes.$cookiesHint';
+    return 'YouTube wants to confirm you’re not a bot. Try again in a few minutes.';
   }
   if (has('sign in to confirm your age') || has('age-restricted') || has('inappropriate for some users')) {
-    return 'This video is age-restricted.$cookiesHint';
+    return 'This video is age-restricted.';
   }
   if (has('private video') || has('this video is private')) return 'This video is private.';
   if (has('members-only') || has('join this channel')) return 'This video is for channel members only.';
@@ -48,7 +49,9 @@ String friendlyError(String? raw) {
       has('requires authentication') ||
       has('use --cookies') ||
       has('cookies-from-browser')) {
-    return 'This post needs a logged-in account.$cookiesHint';
+    return instagram
+        ? 'Instagram won’t show this without an account.$instagramHint'
+        : 'This post needs a logged-in account.';
   }
   if (has('http error 429') || has('too many requests')) {
     return 'The site is busy. Wait a few minutes and try again.';

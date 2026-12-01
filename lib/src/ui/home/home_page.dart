@@ -115,7 +115,11 @@ class _HomePageState extends State<HomePage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) => LinkSheet(controller: _controller, onOpenSettings: _openSettings),
+      builder: (context) => LinkSheet(
+        controller: _controller,
+        onOpenSettings: _openSettings,
+        onInstagramSignIn: _services.signInToInstagram,
+      ),
     );
     _sheetOpen = false;
     if (queued == true) _input.clear();
