@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # Starts the NxSaves server on macOS / Linux. First run creates a virtual environment; every run
-# updates yt-dlp. Needs Python 3.10+, ffmpeg and (for YouTube) Deno or Node.js on PATH.
+# updates yt-dlp. Needs Python 3.11+, ffmpeg and (for YouTube) Deno or Node.js on PATH.
 set -e
 cd "$(dirname "$0")"
 [ -x .venv/bin/python ] || python3 -m venv .venv

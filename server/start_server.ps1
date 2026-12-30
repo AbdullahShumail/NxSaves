@@ -10,7 +10,7 @@ $venvPython = '.venv\Scripts\python.exe'
 if (-not (Test-Path $venvPython)) {
     $python = Get-Command py -ErrorAction SilentlyContinue
     if ($python) { & py -3 -m venv .venv } else { & python -m venv .venv }
-    if (-not (Test-Path $venvPython)) { throw 'Could not create a virtual environment. Install Python 3.10+ from python.org.' }
+    if (-not (Test-Path $venvPython)) { throw 'Could not create a virtual environment. Install Python 3.11+ from python.org.' }
 }
 
 & $venvPython -m pip install --quiet --upgrade pip

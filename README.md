@@ -62,9 +62,11 @@ works with the same signing key, so **back up `android/keystore/` and `android/k
 
 ## The NxSaves server (needed for iPhone)
 
-Run it on a computer that stays on (your PC, a Mac, a Raspberry Pi, a NAS or a VPS).
+Run it on a computer that stays on (your PC, a Mac, a Raspberry Pi or a NAS). To have it always on for
+free, [server/ORACLE.md](server/ORACLE.md) sets it up on one of Oracle Cloud's free machines, with its
+own `https://` address.
 
-**Requirements:** Python 3.10+, [ffmpeg](https://ffmpeg.org/download.html), and a JavaScript runtime:
+**Requirements:** Python 3.11+, [ffmpeg](https://ffmpeg.org/download.html), and a JavaScript runtime:
 [Deno](https://deno.com) (recommended) or Node.js 20+.
 
 ```powershell
@@ -91,7 +93,8 @@ through the firewall for private networks when asked.
 
 Options (environment variables): `NXSAVES_TOKEN`, `NXSAVES_DATA`, `NXSAVES_WORKERS` (parallel
 downloads, default 2), `NXSAVES_JOB_TTL_HOURS` (finished files are deleted after this, default 6),
-`NXSAVES_COOKIES` (path to a cookies.txt), `NXSAVES_FFMPEG`.
+`NXSAVES_COOKIES` (path to a cookies.txt), `NXSAVES_FFMPEG`, `NXSAVES_LIGHT` (`1` on a small machine:
+takes Instagram's ready-made 720p file instead of converting the 1080p one, and one download at a time).
 
 ### Reaching the server away from home
 
@@ -103,7 +106,9 @@ downloads, default 2), `NXSAVES_JOB_TTL_HOURS` (finished files are deleted after
   `cloudflared tunnel --url http://localhost:8765` gives a public `https://….trycloudflare.com`
   address (it changes every run; a named tunnel keeps it). Anyone with the address still needs the token.
 
-A home connection works much better than a VPS: YouTube often blocks data-center IPs.
+A home connection works much better than a rented machine, because YouTube and Instagram refuse many
+data-center addresses. `sh server/start_server.sh --check` shows whether they answer a machine (on
+Windows: `server\.venv\Scripts\python server\nxsaves_server.py --check`).
 
 ## iPhone: TestFlight through Codemagic
 
@@ -130,7 +135,7 @@ One-time setup:
    To build on every push, add Codemagic's webhook to the repository as described in the Gallery
    app's README.
 7. **Testers.** App Store Connect → the app → TestFlight → Internal Testing → add a group with you
-   and your friends (each must be a user on your App Store Connect team; the *Customer Support* role
+   and your friends (each must be a user on your App Store Connect team; the *Marketing* role
    is enough). They install **TestFlight**, accept the invite and install NxSaves.
 
 On the iPhone, open NxSaves → Settings, enter the server address and token, and tap **Connect**.
@@ -158,13 +163,14 @@ lib/src/ui/        home screen, link sheet, settings; colors in theme.dart
 android/app/src/main/kotlin/com/nxsaves/app/
                    engine bridge, MediaSaver (MediaStore), DownloadService (foreground service),
                    PlatformBridge (share intents, permissions, cookies)
-server/            nxsaves_server.py (FastAPI), start scripts, Dockerfile
+server/            nxsaves_server.py (FastAPI), start scripts, Dockerfile, and the Oracle machine setup:
+                   ORACLE.md (guide), deploy_vm.ps1 (runs on the PC), install_vm.sh (on the machine)
 scripts/           create_keystore.ps1, build_android.ps1
 ```
 
 The format/sort options are defined twice and must stay in sync: `lib/src/core/ytdlp_args.dart`
-(phone) and `server/nxsaves_server.py` (server). The server only accepts this high-level spec,
-never raw engine arguments from clients.
+(phone) and `server/nxsaves_server.py` (server, which also makes sure the video plays on an iPhone).
+The server only accepts this high-level spec, never raw engine arguments from clients.
 
 Windows: Gradle fails with `Unable to establish loopback connection` when the temp path has spaces.
 `scripts\build_android.ps1` works around it; for manual builds run

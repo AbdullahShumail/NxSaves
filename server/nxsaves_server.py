@@ -7,14 +7,17 @@ merges and converts the media and then streams the finished file back to the pho
 app runs yt-dlp on the phone but can use this server too.
 
     python nxsaves_server.py [--host 0.0.0.0] [--port 8765]
+    python nxsaves_server.py --check      # do YouTube and Instagram answer this machine?
 
 Environment variables:
     NXSAVES_TOKEN          access token (default: generated once and stored in <data>/token.txt)
     NXSAVES_DATA           data folder (default: ./data next to this file)
-    NXSAVES_WORKERS        downloads that run at the same time (default 2)
+    NXSAVES_WORKERS        downloads that run at the same time (default 2, or 1 in light mode)
     NXSAVES_JOB_TTL_HOURS  finished files are deleted after this long (default 6)
     NXSAVES_COOKIES        optional cookies.txt (Netscape format) for sites that need a login
     NXSAVES_FFMPEG         optional path to ffmpeg if it is not on PATH
+    NXSAVES_LIGHT          set to 1 on a small machine: where a site also has a ready-made H.264 file
+                           (Instagram, at about 720p), take that instead of converting a larger one
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -46,13 +50,14 @@ from pydantic import BaseModel
 from yt_dlp.utils import DownloadCancelled
 from yt_dlp.version import __version__ as YTDLP_VERSION
 
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.1.0"
 log = logging.getLogger("nxsaves")
 
 DATA_DIR = Path(os.environ.get("NXSAVES_DATA") or Path(__file__).resolve().parent / "data").resolve()
 JOBS_DIR = DATA_DIR / "jobs"
 CACHE_DIR = DATA_DIR / "cache"
-WORKERS = max(1, int(os.environ.get("NXSAVES_WORKERS", "2")))
+LIGHT = os.environ.get("NXSAVES_LIGHT", "").strip().lower() in ("1", "true", "yes", "on")
+WORKERS = max(1, int(os.environ.get("NXSAVES_WORKERS") or (1 if LIGHT else 2)))
 JOB_TTL = float(os.environ.get("NXSAVES_JOB_TTL_HOURS", "6")) * 3600
 COOKIES = os.environ.get("NXSAVES_COOKIES") or None
 FFMPEG = os.environ.get("NXSAVES_FFMPEG") or shutil.which("ffmpeg")
@@ -113,8 +118,13 @@ def format_sort(spec: Spec) -> str:
 
 def spec_args(spec: Spec) -> list[str]:
     if spec.kind == "video":
-        # iPhones only play H.264/HEVC, so take H.264 whenever the site has it at any size.
-        fmt = "bv*[vcodec^=avc1]+ba/b[vcodec^=avc1]/bv*+ba/b" if spec.preferCompat else "bv*+ba/b"
+        fmt = "bv*+ba/b"
+        if spec.preferCompat:
+            # iPhones only play H.264/HEVC, so take H.264 whenever the site has it at any size.
+            # Instagram labels only its VP9 versions, but also lists a smaller MP4 without naming the
+            # codec, and that one is H.264. Light mode takes it, so there is nothing to convert.
+            ready_made = "b[vcodec^=?avc1][ext=mp4]/" if LIGHT else ""
+            fmt = f"bv*[vcodec^=avc1]+ba/b[vcodec^=avc1]/{ready_made}{fmt}"
         return ["-f", fmt, "-S", format_sort(spec), "--merge-output-format", "mp4"]
     return [
         "-f", "ba[ext=m4a]/ba/b" if spec.audioFormat == "m4a" else "ba/b",
@@ -311,8 +321,10 @@ def find_output(folder: Path) -> Optional[Path]:
 
 def video_codec(path: Path) -> str:
     out = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name",
-                          "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=120)
-    return out.stdout.strip().lower()
+                          "-of", "default=nk=1:nw=1", str(path)], capture_output=True, text=True, timeout=120)
+    # One value per line. The csv form ends in a comma for some files ("h264,"), which made videos
+    # that were already fine look like another codec and get converted again.
+    return out.stdout.strip().partition("\n")[0].strip().lower()
 
 
 def make_iphone_playable(job: Job, path: Path) -> Path:
@@ -323,9 +335,12 @@ def make_iphone_playable(job: Job, path: Path) -> Path:
         return path
     job.set(status="processing", stage="Converting for iPhone", progress=None, speed=None, eta=None)
     converted = path.with_name(path.stem + ".h264.tmp.mp4")
-    subprocess.run([FFMPEG, "-y", "-v", "error", "-i", str(path), "-c:v", "libx264", "-preset", "veryfast",
-                    "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
-                    str(converted)], check=True, capture_output=True, timeout=3600)
+    # On a small machine use one thread (less memory) at low priority, so the app still gets answers.
+    polite = ["nice", "-n", "10"] if LIGHT and shutil.which("nice") else []
+    threads = ["-threads", "1"] if LIGHT else []
+    subprocess.run([*polite, FFMPEG, "-y", "-v", "error", *threads, "-i", str(path), "-c:v", "libx264", *threads,
+                    "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+                    "-movflags", "+faststart", str(converted)], check=True, capture_output=True, timeout=3600)
     path.unlink()
     final = path.with_suffix(".mp4")
     converted.rename(final)
@@ -429,6 +444,20 @@ def trim_info(info: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def drop_unused_sizes(info: dict[str, Any]) -> None:
+    """In light mode a ready-made MP4 wins over larger versions that need converting (see spec_args),
+    so don't offer those sizes in the app: it then shows one "Best available" choice."""
+    formats = info.get("formats") or []
+    if any((f.get("vcodec") or "").startswith("avc1") for f in formats):
+        return
+    if any(f.get("ext") == "mp4" and not f.get("vcodec") for f in formats):
+        info["formats"] = [f for f in formats if (f.get("vcodec") or "none") == "none"]
+
+
+# Reading a YouTube link starts a JavaScript runtime that needs a few hundred MB: one at a time then.
+info_slot = threading.Semaphore(1) if LIGHT else nullcontext()
+
+
 @app.get("/", response_class=PlainTextResponse, include_in_schema=False)
 def root() -> str:
     return "NxSaves server is running. Add this address and your token in the NxSaves app.\n"
@@ -443,6 +472,7 @@ def health() -> dict[str, Any]:
         "ffmpeg": FFMPEG is not None,
         "jsRuntime": JS_RUNTIME,
         "cookies": COOKIES is not None,
+        "light": LIGHT,
     }
 
 
@@ -453,12 +483,14 @@ def info(request: InfoRequest) -> dict[str, Any]:
     opts = yt_dlp.parse_options(["--no-playlist", "--flat-playlist", *common_args()]).ydl_opts
     opts.update(logger=logger, quiet=True, noprogress=True)
     try:
-        with yt_dlp.YoutubeDL(opts) as ydl:
+        with info_slot, yt_dlp.YoutubeDL(opts) as ydl:
             data = ydl.sanitize_info(ydl.extract_info(url, download=False))
     except yt_dlp.utils.DownloadError as exc:
         raise HTTPException(422, logger.last_error or str(exc)) from exc
     if not data:
         raise HTTPException(422, logger.last_error or "Couldn't find anything to download at this link.")
+    if LIGHT:
+        drop_unused_sizes(data)
     return trim_info(data)
 
 
@@ -518,11 +550,44 @@ def local_addresses() -> list[str]:
     return sorted(a for a in addresses if not a.startswith("127."))
 
 
+# Old, short public videos. Two per site, so one being removed doesn't look like a refusal.
+CHECK_LINKS = {
+    "YouTube": ("https://www.youtube.com/watch?v=jNQXAC9IVRw", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+    "Instagram": ("https://www.instagram.com/p/aye83DjauH/", "https://www.instagram.com/reel/Chunk8-jurw/"),
+}
+
+
+def check_sites() -> int:
+    """Downloads one small video from each site the way the app would. YouTube and Instagram refuse
+    many data-center addresses, so a rented machine should pass this before anything else is set up.
+    Exit code: 0 all sites answered, 3 some refused, 4 all refused."""
+    log.disabled = True  # the lines printed below say it all
+    refused = 0
+    for site, links in CHECK_LINKS.items():
+        for link in links:
+            job = Job(id=f"check-{uuid.uuid4().hex}", url=link, spec=Spec(height=360))
+            run_job(job)
+            shutil.rmtree(job.dir, ignore_errors=True)
+            if job.status == "ready":
+                break
+        if job.status == "ready":
+            print(f"  {site + ':':<11}works", flush=True)
+        else:
+            refused += 1
+            reason = re.sub(r"^ERROR: (\[[^]]+\] [^:]+: )?", "", job.error or "").split(" (caused by ")[0]
+            print(f"  {site + ':':<11}REFUSED - {reason[:250]}", flush=True)
+    return 0 if not refused else 4 if refused == len(CHECK_LINKS) else 3
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="NxSaves server (yt-dlp + ffmpeg for the NxSaves app)")
     parser.add_argument("--host", default=os.environ.get("NXSAVES_HOST", "0.0.0.0"))
     parser.add_argument("--port", type=int, default=int(os.environ.get("NXSAVES_PORT", "8765")))
+    parser.add_argument("--check", action="store_true",
+                        help="download a small YouTube and Instagram video, say which site answered, and exit")
     args = parser.parse_args()
+    if args.check:
+        raise SystemExit(check_sites())
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     shutil.rmtree(JOBS_DIR, ignore_errors=True)  # jobs don't survive restarts; drop leftovers
@@ -534,8 +599,9 @@ def main() -> None:
     print(f"  ffmpeg:      {FFMPEG or 'NOT FOUND - install ffmpeg (merging/MP3 will fail)'}")
     print(f"  JS runtime:  {JS_RUNTIME or 'NOT FOUND - install Deno or Node.js (YouTube will be limited)'}")
     print(f"  Cookies:     {COOKIES or 'none'}")
+    print(f"  Light mode:  {'on' if LIGHT else 'off'}")
     print(f"  Data folder: {DATA_DIR}")
-    for address in local_addresses():
+    for address in local_addresses() if args.host == "0.0.0.0" else [args.host]:
         print(f"  Address:     http://{address}:{args.port}")
     print(f"  Token:       {TOKEN}\n", flush=True)
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
